@@ -56,3 +56,7 @@ npm test           # builds, then runs the node:test suites
 | `styles.css` | Pink & white theme with six pastel lesson colours. |
 | `tests/` | `node:test` suites run against the compiled `js/`. |
 | `features/`, `adr/`, `docs/` | Feature plans, architecture decisions, and the handoff doc. |
+
+## License
+
+[MIT](LICENSE) © 2026 JojosPlanner contributors
