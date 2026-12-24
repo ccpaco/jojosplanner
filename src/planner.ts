@@ -1,5 +1,6 @@
 // Page controller: routing between Week/Month/Year, the week grid with pointer dragging,
 // the lesson dialog, keyboard moves, and undo. Lessons are stored in IndexedDB (see db.ts).
+import { initBackupPanel, refreshBackupStatus } from "./backupPanel.js";
 import { renderMonth, renderYear } from "./calendar.js";
 import { closeDatePicker, openDatePicker } from "./datepicker.js";
 import { deleteLessons, lessonsBetween, lessonsOn, migrateLegacyStorage, newId, restoreLessons, saveLesson } from "./db.js";
@@ -34,6 +35,7 @@ const $ = <T extends HTMLElement>(selector: string): T => {
 };
 
 const week = $<HTMLDivElement>("#week");
+const dayStrip = $<HTMLDivElement>("#day-strip");
 const weekView = $<HTMLElement>("#week-view");
 const monthView = $<HTMLElement>("#month-view");
 const yearView = $<HTMLElement>("#year-view");
@@ -49,16 +51,50 @@ let view: View = parseRoute(location.hash, today());
 let weekDates: string[] = [];
 /** Lessons in the visible week. */
 let lessons: Lesson[] = [];
-/** Slot cells by [day index][slot], used to measure the grid while dragging. */
+/** Slot cells by [visible column][slot], used to measure the grid while dragging. */
 let slotCells: HTMLDivElement[][] = [];
+
+/** On a phone the week grid shows one day at a time; the day strip above it picks which. */
+const phone = matchMedia("(max-width: 640px)");
+let selectedDay = 0; // index into weekDates
+let shownMonday = ""; // the week last rendered, to tell a new week from a re-render
+const HOLD_MS = 350; // touch press-and-hold before a lesson card starts dragging
+const HOLD_SLOP = 8; // px a finger may wander during the hold
+
+/** The dates shown as grid columns: the whole week, or just the selected day on a phone. */
+const visibleDates = (): string[] => (phone.matches ? [weekDates[selectedDay]] : weekDates);
+
+/** Shows another day of the visible week (phone layout). */
+function showDay(index: number): void {
+  if (index < 0 || index >= weekDates.length) return;
+  selectedDay = index;
+  history.replaceState(null, "", `#/week/${weekDates[index]}`);
+  updateWeekLinks();
+  buildWeekGrid(today());
+  renderLessons();
+}
+
+/** ‹ › in Week view keep the same weekday, so a phone stays on e.g. Thursday from week to week. */
+function updateWeekLinks(): void {
+  const day = weekDates[selectedDay];
+  $<HTMLAnchorElement>("#prev").href = `#/week/${addDays(day, -7)}`;
+  $<HTMLAnchorElement>("#next").href = `#/week/${addDays(day, 7)}`;
+}
+
+phone.addEventListener("change", () => {
+  if (view.kind === "week") showDay(selectedDay);
+});
 
 // ---------- Routing ----------
 
 async function render(): Promise<void> {
   const now = today();
+  // A week link may name a specific day (from Month/Year or Today); remember it before the hash is tidied.
+  const linkedDay = /^#\/week\/(\d{4}-\d{2}-\d{2})/.exec(location.hash)?.[1];
   view = parseRoute(location.hash, now);
   const canonical = routeHash(view);
-  if (location.hash !== canonical) history.replaceState(null, "", canonical);
+  // Week hashes are tidied below, once the selected day is known.
+  if (view.kind !== "week" && location.hash !== canonical) history.replaceState(null, "", canonical);
 
   $<HTMLSpanElement>("#period-text").textContent = periodLabel(view);
   $<HTMLButtonElement>("#period-label").setAttribute("aria-label", `${periodLabel(view)}. Choose a date to jump to.`);
@@ -67,7 +103,8 @@ async function render(): Promise<void> {
   const unit = view.kind;
   $<HTMLAnchorElement>("#prev").setAttribute("aria-label", `Previous ${unit}`);
   $<HTMLAnchorElement>("#next").setAttribute("aria-label", `Next ${unit}`);
-  $<HTMLAnchorElement>("#today").href = routeHash(switchTo(view.kind, parseRoute(`#/${view.kind}`, now), now));
+  $<HTMLAnchorElement>("#today").href =
+    view.kind === "week" && isSchoolDay(now) ? `#/week/${now}` : routeHash(switchTo(view.kind, parseRoute(`#/${view.kind}`, now), now));
   document.querySelectorAll<HTMLAnchorElement>(".view-switch a").forEach((link) => {
     const kind = link.dataset.view as ViewKind;
     link.href = routeHash(switchTo(kind, view, now));
@@ -83,6 +120,13 @@ async function render(): Promise<void> {
 
   if (view.kind === "week") {
     weekDates = schoolWeek(view.monday);
+    if (linkedDay && weekDates.includes(linkedDay)) selectedDay = weekDates.indexOf(linkedDay);
+    else if (view.monday !== shownMonday && weekDates.includes(now)) selectedDay = weekDates.indexOf(now);
+    shownMonday = view.monday;
+    // The week's hash names the selected day, so reload and ‹ › keep it.
+    const dayHash = `#/week/${weekDates[selectedDay]}`;
+    if (location.hash !== dayHash) history.replaceState(null, "", dayHash);
+    updateWeekLinks();
     lessons = await lessonsBetween(weekDates[0], weekDates[4]);
     buildWeekGrid(now);
     renderLessons();
@@ -96,7 +140,11 @@ async function render(): Promise<void> {
   }
 }
 
-window.addEventListener("hashchange", () => void render());
+window.addEventListener("hashchange", () => {
+  // Navigating away (e.g. Android's Back gesture) closes an open lesson form instead of leaving it over another view.
+  if (dialog.open) dialog.close();
+  void render();
+});
 
 /** Marks days that have lessons in the date pickers. */
 async function lessonDates(from: string, to: string): Promise<Set<string>> {
@@ -125,12 +173,14 @@ async function goToWeekOf(date: string): Promise<void> {
 // ---------- Week grid ----------
 
 function buildWeekGrid(now: string): void {
+  const columns = visibleDates();
   week.replaceChildren();
   week.style.setProperty("--slot-count", String(SLOT_COUNT));
+  week.style.setProperty("--day-count", String(columns.length));
   week.setAttribute("aria-label", `Lessons for the week of ${longDate(weekDates[0])}`);
 
   week.append(Object.assign(document.createElement("div"), { className: "corner" }));
-  weekDates.forEach((date, day) => {
+  columns.forEach((date, day) => {
     const header = document.createElement("div");
     header.className = "day-header";
     header.style.gridColumn = String(day + 2);
@@ -157,7 +207,7 @@ function buildWeekGrid(now: string): void {
     week.append(label);
   }
 
-  slotCells = weekDates.map((date, day) => {
+  slotCells = columns.map((date, day) => {
     const column: HTMLDivElement[] = [];
     for (let slot = 0; slot < SLOT_COUNT; slot++) {
       const cell = document.createElement("div");
@@ -174,7 +224,49 @@ function buildWeekGrid(now: string): void {
     }
     return column;
   });
+  renderDayStrip(now);
 }
+
+/** Five day tabs (phone layout): name, date and a dot per lesson. Also a drop target while dragging. */
+function renderDayStrip(now = today()): void {
+  dayStrip.replaceChildren(
+    ...weekDates.map((date, index) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "day-tab";
+      tab.dataset.date = date;
+      tab.dataset.index = String(index);
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(index === selectedDay));
+      tab.setAttribute("aria-controls", "week");
+      tab.tabIndex = index === selectedDay ? 0 : -1;
+      if (date === now) tab.classList.add("today");
+      const count = lessons.filter((l) => l.date === date).length;
+      tab.setAttribute("aria-label", `${longDate(date)}, ${count === 1 ? "1 lesson" : `${count} lessons`}`);
+      const name = Object.assign(document.createElement("span"), { className: "tab-name", textContent: weekdayShort(date) });
+      const num = Object.assign(document.createElement("span"), { className: "tab-date", textContent: String(Number(date.slice(8))) });
+      const dots = Object.assign(document.createElement("span"), { className: "tab-dots" });
+      for (const lesson of lessons.filter((l) => l.date === date).slice(0, 4)) {
+        dots.append(Object.assign(document.createElement("span"), { className: `dot color-${lesson.color}` }));
+      }
+      tab.append(name, num, dots);
+      return tab;
+    }),
+  );
+}
+
+dayStrip.addEventListener("click", (event) => {
+  const tab = (event.target as HTMLElement).closest<HTMLButtonElement>(".day-tab");
+  if (tab) showDay(Number(tab.dataset.index));
+});
+
+dayStrip.addEventListener("keydown", (event) => {
+  const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+  if (!(event.key in moves)) return;
+  event.preventDefault();
+  showDay(Math.min(Math.max(selectedDay + moves[event.key], 0), weekDates.length - 1));
+  dayStrip.querySelector<HTMLButtonElement>(`.day-tab[data-index="${selectedDay}"]`)?.focus();
+});
 
 week.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
@@ -187,14 +279,16 @@ week.addEventListener("click", (event) => {
 });
 
 function placeInGrid(el: HTMLElement, { date, start, duration }: Placement): void {
-  el.style.gridColumn = String(weekDates.indexOf(date) + 2);
+  el.style.gridColumn = String(visibleDates().indexOf(date) + 2);
   el.style.gridRow = `${slotOf(start) + 2} / span ${duration / SLOT}`;
 }
 
 function renderLessons(focusId?: string): void {
   week.querySelectorAll(".lesson").forEach((el) => el.remove());
+  renderDayStrip();
+  const columns = visibleDates();
   for (const lesson of lessons) {
-    if (!weekDates.includes(lesson.date)) continue;
+    if (!columns.includes(lesson.date)) continue;
     const card = document.createElement("button");
     card.type = "button";
     card.className = `lesson color-${lesson.color} len-${lesson.duration}`;
@@ -230,8 +324,11 @@ function renderLessons(focusId?: string): void {
 /** Saves one lesson: updates the screen at once, then writes to IndexedDB. */
 async function storeLesson(lesson: Lesson, focus = true): Promise<void> {
   lessons = [...lessons.filter((l) => l.id !== lesson.id), lesson];
+  // On a phone, follow the lesson to its day so it doesn't vanish from view.
+  if (!visibleDates().includes(lesson.date) && weekDates.includes(lesson.date)) showDay(weekDates.indexOf(lesson.date));
   renderLessons(focus ? lesson.id : undefined);
   await saveLesson(lesson);
+  void refreshBackupStatus();
 }
 
 // ---------- Dragging ----------
@@ -258,19 +355,45 @@ function placementAt(x: number, top: number, duration: Duration): Placement | nu
   const gridBottom = slotCells[0][SLOT_COUNT - 1].getBoundingClientRect().bottom;
   if (top < first.top - slotHeight || top > gridBottom) return null;
   const start = snapToSlot(DAY_START + ((top - first.top) / slotHeight) * SLOT);
-  return { date: weekDates[day], start, duration };
+  return { date: visibleDates()[day], start, duration };
+}
+
+/** The day tab under the finger/pointer while dragging (phone layout), if any. */
+function dayTabAt(x: number, y: number): HTMLButtonElement | null {
+  return document.elementFromPoint(x, y)?.closest<HTMLButtonElement>(".day-tab") ?? null;
+}
+
+/** Earliest free start on `date` for a block of `duration`. */
+function firstFreeOn(date: string, duration: Duration, ignoreId?: string): number | null {
+  for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    if (canPlace({ date, start: timeOfSlot(slot), duration }, lessons, ignoreId)) return timeOfSlot(slot);
+  }
+  return null;
 }
 
 function startDragWatch(event: PointerEvent, source: DragSource): void {
   const startX = event.clientX;
   const startY = event.clientY;
   const pointerId = event.pointerId;
-  source.origin.setPointerCapture(pointerId);
+  // On touch, a lesson card needs a press-and-hold so an ordinary swipe still scrolls the page.
+  const holdToStart = event.pointerType === "touch" && source.lesson !== undefined;
+  let lastX = startX;
+  let lastY = startY;
+  let holdTimer: number | undefined;
+  if (!holdToStart) source.origin.setPointerCapture(pointerId);
 
   let ghost: HTMLElement | null = null;
   let preview: HTMLDivElement | null = null;
   let target: Placement | null = null;
   let valid = false;
+  let overTab: HTMLButtonElement | null = null;
+
+  const markTab = (tab: HTMLButtonElement | null, ok: boolean): void => {
+    if (overTab && overTab !== tab) overTab.classList.remove("drop-ok", "drop-bad");
+    overTab = tab;
+    tab?.classList.toggle("drop-ok", ok);
+    tab?.classList.toggle("drop-bad", !ok);
+  };
 
   const begin = (): void => {
     const cellRect = slotCells[0][0].getBoundingClientRect();
@@ -296,16 +419,24 @@ function startDragWatch(event: PointerEvent, source: DragSource): void {
     document.body.classList.add("is-dragging");
   };
 
-  const move = (e: PointerEvent): void => {
-    if (e.pointerId !== pointerId) return;
-    if (!ghost) {
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD) return;
-      begin();
-    }
-    const top = e.clientY - source.grabY;
-    ghost!.style.transform = `translate(${e.clientX - source.grabX}px, ${top}px)`;
+  const update = (x: number, y: number): void => {
+    const top = y - source.grabY;
+    ghost!.style.transform = `translate(${x - source.grabX}px, ${top}px)`;
 
-    target = placementAt(e.clientX, top, source.duration);
+    // Dropping on a day tab moves the lesson to that day at the same time (or the first free time for a new block).
+    const tab = dayTabAt(x, y);
+    if (tab) {
+      const date = tab.dataset.date!;
+      const start = source.lesson ? source.lesson.start : firstFreeOn(date, source.duration);
+      target = start === null ? null : { date, start, duration: source.duration };
+      valid = target !== null && canPlace(target, lessons, source.lesson?.id);
+      markTab(tab, valid);
+      preview!.hidden = true;
+      return;
+    }
+    markTab(null, false);
+
+    target = placementAt(x, top, source.duration);
     if (target) {
       valid = canPlace(target, lessons, source.lesson?.id);
       placeInGrid(preview!, target);
@@ -316,10 +447,36 @@ function startDragWatch(event: PointerEvent, source: DragSource): void {
       valid = false;
       preview!.hidden = true;
     }
-    autoScroll(e.clientY);
+    autoScroll(y);
   };
 
+  const move = (e: PointerEvent): void => {
+    if (e.pointerId !== pointerId) return;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (!ghost) {
+      const distance = Math.hypot(e.clientX - startX, e.clientY - startY);
+      if (holdToStart) {
+        if (distance > HOLD_SLOP) finish(true); // a swipe: let the page scroll
+        return;
+      }
+      if (distance < DRAG_THRESHOLD) return;
+      begin();
+    }
+    update(e.clientX, e.clientY);
+  };
+
+  if (holdToStart) {
+    holdTimer = window.setTimeout(() => {
+      source.origin.setPointerCapture(pointerId);
+      begin();
+      navigator.vibrate?.(12);
+      update(lastX, lastY);
+    }, HOLD_MS);
+  }
+
   const finish = (cancelled: boolean): void => {
+    window.clearTimeout(holdTimer);
     source.origin.removeEventListener("pointermove", move);
     source.origin.removeEventListener("pointerup", up);
     source.origin.removeEventListener("pointercancel", cancel);
@@ -329,6 +486,7 @@ function startDragWatch(event: PointerEvent, source: DragSource): void {
 
     ghost.remove();
     preview?.remove();
+    markTab(null, false);
     source.origin.classList.remove("dragging");
     document.body.classList.remove("is-dragging");
     // The pointerup is followed by a click on the origin; swallow it so a drag doesn't also open the dialog.
@@ -338,6 +496,10 @@ function startDragWatch(event: PointerEvent, source: DragSource): void {
 
     if (cancelled || !target || !valid) return;
     if (source.lesson) void storeLesson({ ...source.lesson, date: target.date, start: target.start });
+    else if (!visibleDates().includes(target.date)) {
+      showDay(weekDates.indexOf(target.date));
+      openDialog({ mode: "new", placement: target });
+    }
     else openDialog({ mode: "new", placement: target });
   };
 
@@ -356,6 +518,20 @@ function startDragWatch(event: PointerEvent, source: DragSource): void {
   source.origin.addEventListener("pointercancel", cancel);
   source.origin.addEventListener("keydown", escape);
 }
+
+// While a drag is under way, stop the finger from scrolling the page as well.
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (document.body.classList.contains("is-dragging")) event.preventDefault();
+  },
+  { passive: false },
+);
+
+// A long press on a card would open the phone's context menu / text callout; the drag uses it instead.
+week.addEventListener("contextmenu", (event) => {
+  if ((event.target as HTMLElement).closest(".lesson")) event.preventDefault();
+});
 
 /** Scrolls the page when dragging near the top or bottom edge of the window. */
 function autoScroll(y: number): void {
@@ -388,11 +564,11 @@ document.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) => {
 
 /** Earliest open spot in the visible week for a block of `duration`, used when a chip is clicked. */
 function firstFreePlacement(duration: Duration): Placement | null {
-  for (const date of weekDates) {
-    for (let slot = 0; slot < SLOT_COUNT; slot++) {
-      const placement = { date, start: timeOfSlot(slot), duration };
-      if (canPlace(placement, lessons)) return placement;
-    }
+  // Start with the day on screen (phone layout), then the rest of the week.
+  const order = [...visibleDates(), ...weekDates.filter((d) => !visibleDates().includes(d))];
+  for (const date of order) {
+    const start = firstFreeOn(date, duration);
+    if (start !== null) return { date, start, duration };
   }
   return null;
 }
@@ -530,6 +706,7 @@ form.addEventListener("submit", async (event) => {
     await storeLesson(lesson);
   } else {
     await saveLesson(lesson);
+    void refreshBackupStatus();
     lessons = lessons.filter((l) => l.id !== lesson.id);
     await goToWeekOf(date);
     renderLessons(lesson.id);
@@ -559,6 +736,7 @@ async function removeLessons(removed: Lesson[], message: string): Promise<void> 
   lessons = lessons.filter((l) => !ids.has(l.id));
   renderLessons();
   await deleteLessons([...ids]);
+  void refreshBackupStatus();
   showToast(message, removed);
 }
 
@@ -584,11 +762,13 @@ $<HTMLButtonElement>("#toast-undo").addEventListener("click", async () => {
   if (!snapshot) return;
   await restoreLessons(snapshot);
   await render();
+  void refreshBackupStatus();
 });
 
 // ---------- Start ----------
 
 buildDialogControls();
 const moved = await migrateLegacyStorage();
+initBackupPanel();
 await render();
 if (moved) showToast(`Moved ${moved} saved lesson${moved === 1 ? "" : "s"} into this week.`);

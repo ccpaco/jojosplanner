@@ -15,7 +15,24 @@ A lesson planner for Josie that follows the real calendar. Block out any school 
 - **Keyboard**: Tab to a card, then use the arrow keys (↑↓ moves 15 minutes, ←→ moves a day), Enter to edit, Delete to remove.
 - **Delete / Clear this week** can be undone from the message that pops up at the bottom.
 
-Works with mouse, pen and touch (iPad), because dragging uses Pointer Events. Browsers can clear site data, so treat the device as the only copy until export/backup lands.
+### Backup & restore
+
+Lessons are stored only in this browser on this device, so back them up now and then:
+
+- **Backup** (top of the page) → **Download backup** saves `jojosplanner-backup-YYYY-MM-DD.json`. Keep it somewhere safe (email it to yourself, Drive, iCloud). It isn't encrypted.
+- **Restore from backup** checks the file, shows what's in it (number of lessons and date range), offers to download your current lessons first, and only then replaces everything in one step. If anything goes wrong, nothing changes.
+- A banner and a dot on the Backup button appear when there are lessons and no backup in the last 30 days.
+- The same file works on another device: back up on the laptop, restore on the phone.
+
+### On a phone
+
+- Week view shows **one day at a time**. Tap a day in the strip above the grid (each day shows a dot per lesson) or use ‹ › to change week; it stays on the same weekday.
+- **Press and hold** a lesson to pick it up, then drag it to a new time — or onto a day in the strip to move it to that day at the same time. A normal swipe scrolls the page.
+- Month view shows coloured dots instead of lesson names; Year view shows one month per row. The lesson form opens as a bottom sheet.
+
+Works with mouse, pen and touch (phone, iPad), because dragging uses Pointer Events. Browsers can clear site data, so download backups regularly.
+
+The page carries a strict Content Security Policy (scripts only from the app itself plus the hashed import map, Trusted Types enforced). If you edit the import map in `index.html`, recompute its hash; `npm test` tells you when it no longer matches.
 
 ## Run it locally
 
@@ -32,6 +49,7 @@ npm test           # builds, then runs the node:test suites
 | `index.html` | The page: calendar nav, toolbar, Week/Month/Year containers, lesson dialog, undo toast. Its import map points `dexie` at `vendor/dexie.mjs`. |
 | `src/planner.ts` | Routing, the week grid, pointer dragging, dialog, keyboard moves, undo. |
 | `src/calendar.ts` | Month and Year views. |
+| `src/backup.ts`, `src/backupPanel.ts` | Backup file format and validator (untrusted input: allowlisted fields, fixed error messages, size and count limits), and the Backup & restore dialog with the 30-day reminder. |
 | `src/datepicker.ts` | Shared calendar popover (Popover API, roving-tabindex grid) used by the header and the lesson dialog. |
 | `src/db.ts` | Dexie schema (`lessons: id, date`) and range queries; one-time move of old `localStorage` data. |
 | `src/dates.ts`, `src/route.ts`, `src/schedule.ts`, `src/legacy.ts` | Pure logic (calendar maths, URL routes, overlap checks, old-data conversion). No DOM, unit-tested. |

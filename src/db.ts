@@ -43,3 +43,19 @@ export async function migrateLegacyStorage(): Promise<number> {
   localStorage.removeItem(LEGACY_KEY);
   return lessons.length;
 }
+
+/** Every lesson, for a backup. */
+export const exportLessons = (): Promise<Lesson[]> => db.lessons.toArray();
+
+export const lessonCount = (): Promise<number> => db.lessons.count();
+
+/**
+ * Restore: swaps all lessons for the backup's in one read-write transaction. If anything fails (a quota
+ * error, a duplicate key) Dexie aborts the whole transaction, so the existing lessons are left untouched.
+ */
+export async function replaceAllLessons(lessons: Lesson[]): Promise<void> {
+  await db.transaction("rw", db.lessons, async () => {
+    await db.lessons.clear();
+    await db.lessons.bulkAdd(lessons);
+  });
+}

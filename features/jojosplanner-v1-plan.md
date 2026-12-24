@@ -46,11 +46,26 @@ Josie needs the planner to follow the real calendar, not one reusable week.
 - **Custom date picker** (`src/datepicker.ts`) instead of the native `<input type="date">`, which looks different on every browser and can't grey out weekends or mark lesson days. One shared popover using the Popover API; it is moved inside the open `<dialog>` because a modal dialog makes everything outside it inert, and it cancels Escape itself so Escape never closes the lesson dialog too. Used for the lesson date and for jumping to any date from the header label.
 - **Alternative rejected**: a Sun–Sat week. Schools run Mon–Fri, and ISO weeks start on Monday.
 
+## Addendum — phone layout
+- **Up to 640px wide, Week view shows one day** with a five-day strip above the grid (dots per lesson). The strip is also a drop target: dropping a lesson on a day moves it there at the same time. Wider screens keep the five-column grid.
+- **The selected day lives in the week hash** (`#/week/2026-12-24`), so reload and ‹ › (which keep the weekday) don't jump back to Monday.
+- **Touch dragging needs a 350 ms press-and-hold** on lesson cards (`touch-action: manipulation`), so swiping still scrolls the page; while dragging, a non-passive `touchmove` handler stops the page scrolling. Toolbar chips drag straight away because they're dedicated handles. Mouse and pen are unchanged.
+- **Alternative rejected**: keep the 5-column grid and scroll sideways — on a 375px phone that showed under two days at once and fought with vertical scrolling.
+- Month cells swap pills for coloured dots; the lesson dialog becomes a bottom sheet; hover effects only apply on devices that can hover; navigating (including Android's Back gesture) closes an open lesson form.
+
+## Addendum — backup & restore (same design as BudgetBrotha)
+- **JSON file `{ app: "JojosPlanner", format: 1, exportedAt, data: { lessons } }`**, downloaded through a blob link. `format` lets later versions upgrade old files.
+- **Restore replaces everything** in one Dexie read-write transaction (clear + bulkAdd), so a failure leaves the current lessons untouched. No merging.
+- **The file is untrusted input** (`src/backup.ts`, pure and unit-tested with hostile files): size checked before reading (16 MB) and at most 50,000 lessons; `JSON.parse` with a reviver that rejects `__proto__`/`constructor`/`prototype`; lessons rebuilt field by field from own properties, unknown fields dropped; ids, titles (1–80), notes (≤500, no control/bidi characters), real school-day dates, 15-minute starts inside school hours, durations, colours and no overlaps all checked; error messages name a location and a fixed reason, never file contents.
+- **Flow**: Download, or Restore → pick file → preview (count, date range, export date) → optional safety download of current lessons → confirm → reload with a "Restored …" message. Each export is run back through the validator. The lesson form's `maxlength` matches the validator, enforced by a test.
+- **Reminder**: dot on the Backup button and a banner when there are lessons and no backup in 30 days (last-backup time in `localStorage`).
+- **Content Security Policy** meta tag (script-src self + import-map hash, no unsafe-inline/eval, object-src/base-uri/form-action none, Trusted Types required) with tests that ban HTML-string sinks, inline handlers/styles and invisible bidi characters.
+- **Alternatives rejected**: cloud sync (breaks local-only), File System Access API autosave (not on Android/iOS), encrypted backups (deferred: a lost password loses the data).
+
 ## Open Questions / Deferred
 - Weekend lessons (Saturday school, tutoring) — currently refused.
 - Repeating lessons (e.g. "Math every weekday at 9:00").
 - Copy a week to another week.
 - Printing the week.
 - PWA install + offline service worker, like the sibling projects.
-- Export/backup to a file (browsers can clear local data).
 - Resizing a card by dragging its bottom edge (v1 changes duration in the dialog).

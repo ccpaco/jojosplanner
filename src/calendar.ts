@@ -62,6 +62,13 @@ export function renderMonth(container: HTMLElement, year: number, month: number,
         cell.append(pill);
       }
       if (dayLessons.length > MAX_PILLS) cell.append(el("span", "more", `+${dayLessons.length - MAX_PILLS} more`));
+      // Phones are too narrow for pills: CSS swaps them for one coloured dot per lesson.
+      if (dayLessons.length) {
+        const dots = el("span", "day-dots");
+        dots.setAttribute("aria-hidden", "true");
+        for (const lesson of dayLessons.slice(0, 4)) dots.append(el("span", `dot color-${lesson.color}`));
+        cell.append(dots);
+      }
       row.append(cell);
     }
     table.append(row);

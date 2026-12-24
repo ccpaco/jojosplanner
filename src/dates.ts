@@ -122,3 +122,9 @@ export function dateForKey(date: string, key: string, shift = false): string | n
       return null;
   }
 }
+
+/** Local date and time as "YYYY-MM-DDTHH:mm:ss.sss": sorts as text and starts with today()'s format. */
+export function nowStamp(): string {
+  const d = new Date();
+  return `${today()}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+}

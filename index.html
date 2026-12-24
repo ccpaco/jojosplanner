@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7I8qsbxI4UsNnWvJ8LOj7c5IA4n3oXleh4PzDxlQoJw='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
   <meta name="theme-color" content="#ffd6e5">
   <title>JojosPlanner</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>">
@@ -18,6 +19,9 @@
         <h1>JojosPlanner</h1>
         <p class="tagline">Josie's week, one lesson at a time</p>
       </div>
+      <button type="button" class="backup-button" id="open-backup" aria-haspopup="dialog">
+        <span aria-hidden="true">💾</span> Backup<span class="backup-dot" id="backup-dot" hidden></span>
+      </button>
     </div>
 
     <nav class="calendar-nav" aria-label="Calendar">
@@ -37,16 +41,22 @@
     </nav>
   </header>
 
+  <p class="backup-banner" id="backup-banner" role="status" hidden>
+    <span id="backup-banner-text"></span>
+    <button type="button" class="link-button" id="backup-banner-open">Back up now</button>
+  </p>
+
   <div class="toolbar" id="week-toolbar" role="group" aria-labelledby="palette-label">
-    <span id="palette-label" class="toolbar-label">Drag a block onto the week, or click one:</span>
+    <span id="palette-label" class="toolbar-label"><span class="long-label">Drag a block onto the week, or click one:</span><span class="short-label">Add:</span></span>
     <button type="button" class="chip" data-duration="15">15 min</button>
     <button type="button" class="chip" data-duration="30">30 min</button>
     <button type="button" class="chip" data-duration="60">1 hr</button>
-    <button type="button" class="link-button" id="clear-week">Clear this week</button>
+    <button type="button" class="link-button" id="clear-week"><span class="long-label">Clear this week</span><span class="short-label">Clear week</span></button>
   </div>
 
   <main>
     <section id="week-view" aria-label="Week">
+      <div class="day-strip" id="day-strip" role="tablist" aria-label="Day"></div>
       <div class="week-scroller">
         <div class="week" id="week"></div>
       </div>
@@ -106,6 +116,39 @@
         <button type="submit" class="button primary">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="backup-dialog" class="backup-dialog" aria-labelledby="backup-heading">
+    <h2 id="backup-heading">Backup &amp; restore</h2>
+    <p class="muted">Lessons are saved only in this browser on this device. Download a backup now and then and keep the file somewhere safe (email it to yourself, or save it to Drive or iCloud), in case the browser clears its data.</p>
+    <p id="backup-status" class="backup-status"></p>
+    <div class="backup-actions">
+      <button type="button" class="button primary" id="backup-download">Download backup</button>
+      <button type="button" class="button" id="backup-restore">Restore from backup</button>
+    </div>
+    <input type="file" id="backup-file" accept=".json,application/json" hidden>
+    <p id="backup-message" class="backup-message" role="status" aria-live="polite"></p>
+    <div id="backup-error" class="backup-error" role="alert"></div>
+
+    <div id="restore-preview" class="restore-preview" tabindex="-1" role="region" aria-labelledby="restore-heading" hidden>
+      <h3 id="restore-heading">Restore this backup?</h3>
+      <p id="restore-summary"></p>
+      <p class="restore-warning"><strong>This replaces every lesson on this device.</strong> Your current lessons are deleted and swapped for the ones in this file.</p>
+      <div id="restore-safety" class="restore-safety" hidden>
+        <p>To be able to undo this, save a copy of your current lessons first.</p>
+        <button type="button" class="button" id="restore-safety-download">Download my current lessons</button>
+        <p id="restore-safety-message" class="muted" role="status" aria-live="polite"></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button danger" id="restore-confirm">Replace my lessons</button>
+        <button type="button" class="button" id="restore-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button type="button" class="button" id="backup-close">Close</button>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden>
