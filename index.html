@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd6e5">
+  <title>JojosPlanner</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">{ "imports": { "dexie": "./vendor/dexie.mjs" } }</script>
+  <script type="module" src="js/planner.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🌸</span>
+      <div>
+        <h1>JojosPlanner</h1>
+        <p class="tagline">Josie's week, one lesson at a time</p>
+      </div>
+    </div>
+
+    <nav class="calendar-nav" aria-label="Calendar">
+      <div class="view-switch" role="group" aria-label="View">
+        <a href="#/week" data-view="week">Week</a>
+        <a href="#/month" data-view="month">Month</a>
+        <a href="#/year" data-view="year">Year</a>
+      </div>
+      <div class="period">
+        <a class="nav-arrow" id="prev" href="#" aria-label="Previous">‹</a>
+        <h2 class="period-label" id="period-label" aria-live="polite"></h2>
+        <a class="nav-arrow" id="next" href="#" aria-label="Next">›</a>
+      </div>
+      <a class="button" id="today" href="#/">Today</a>
+    </nav>
+  </header>
+
+  <div class="toolbar" id="week-toolbar" role="group" aria-labelledby="palette-label">
+    <span id="palette-label" class="toolbar-label">Drag a block onto the week, or click one:</span>
+    <button type="button" class="chip" data-duration="15">15 min</button>
+    <button type="button" class="chip" data-duration="30">30 min</button>
+    <button type="button" class="chip" data-duration="60">1 hr</button>
+    <button type="button" class="link-button" id="clear-week">Clear this week</button>
+  </div>
+
+  <main>
+    <section id="week-view" aria-label="Week">
+      <div class="week-scroller">
+        <div class="week" id="week"></div>
+      </div>
+    </section>
+    <section id="month-view" class="month" aria-label="Month" hidden></section>
+    <section id="year-view" class="year" aria-label="Year" hidden></section>
+  </main>
+
+  <dialog id="lesson-dialog" aria-labelledby="dialog-title">
+    <form method="dialog" id="lesson-form" novalidate>
+      <h2 id="dialog-title">New lesson</h2>
+
+      <label class="field">
+        <span>Title</span>
+        <input name="title" required maxlength="80" autocomplete="off" placeholder="e.g. Reading circle">
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Date</span>
+          <input type="date" name="date" required>
+        </label>
+        <label class="field">
+          <span>Starts at</span>
+          <select name="start"></select>
+        </label>
+      </div>
+
+      <fieldset class="field">
+        <legend>Length</legend>
+        <div class="segmented">
+          <label><input type="radio" name="duration" value="15"><span>15 min</span></label>
+          <label><input type="radio" name="duration" value="30"><span>30 min</span></label>
+          <label><input type="radio" name="duration" value="60"><span>1 hr</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Colour</legend>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+
+      <label class="field">
+        <span>Notes <small>(optional)</small></span>
+        <textarea name="notes" rows="3" maxlength="500" placeholder="Materials, page numbers, reminders…"></textarea>
+      </label>
+
+      <p class="form-error" id="form-error" role="alert"></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="button danger" id="delete-lesson">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="button" id="cancel-dialog">Cancel</button>
+        <button type="submit" class="button primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="link-button" id="toast-undo">Undo</button>
+  </div>
+</body>
+</html>
