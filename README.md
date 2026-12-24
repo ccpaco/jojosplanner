@@ -57,6 +57,10 @@ npm test           # builds, then runs the node:test suites
 | `tests/` | `node:test` suites run against the compiled `js/`. |
 | `features/`, `adr/`, `docs/` | Feature plans, architecture decisions, and the handoff doc. |
 
+## Deploying to GitHub Pages
+
+The browser needs the compiled `js/` and `vendor/dexie.mjs`, which are build output and not committed, so Pages can't serve the repo as-is. `.github/workflows/pages.yml` runs `npm ci` and `npm test` on every push to `main`, then publishes `index.html`, `styles.css`, `js/` and `vendor/`. One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**. A failing test stops the deploy.
+
 ## License
 
 [MIT](LICENSE) © 2026 JojosPlanner contributors
