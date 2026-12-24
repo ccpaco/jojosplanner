@@ -1,9 +1,10 @@
 // Page controller: routing between Week/Month/Year, the week grid with pointer dragging,
 // the lesson dialog, keyboard moves, and undo. Lessons are stored in IndexedDB (see db.ts).
 import { renderMonth, renderYear } from "./calendar.js";
+import { closeDatePicker, openDatePicker } from "./datepicker.js";
 import { deleteLessons, lessonsBetween, lessonsOn, migrateLegacyStorage, newId, restoreLessons, saveLesson } from "./db.js";
-import { addDays, daysInMonth, isISODate, isSchoolDay, longDate, schoolWeek, shortDate, today, weekdayShort } from "./dates.js";
-import { parseRoute, periodLabel, routeHash, step, switchTo, type View, type ViewKind } from "./route.js";
+import { addDays, daysInMonth, isISODate, isSchoolDay, longDate, mediumDate, schoolWeek, shortDate, today, weekdayShort } from "./dates.js";
+import { anchorDate, parseRoute, periodLabel, routeHash, step, switchTo, viewContaining, type View, type ViewKind } from "./route.js";
 import {
   COLORS,
   DAY_START,
@@ -59,7 +60,8 @@ async function render(): Promise<void> {
   const canonical = routeHash(view);
   if (location.hash !== canonical) history.replaceState(null, "", canonical);
 
-  $<HTMLHeadingElement>("#period-label").textContent = periodLabel(view);
+  $<HTMLSpanElement>("#period-text").textContent = periodLabel(view);
+  $<HTMLButtonElement>("#period-label").setAttribute("aria-label", `${periodLabel(view)}. Choose a date to jump to.`);
   $<HTMLAnchorElement>("#prev").href = routeHash(step(view, -1));
   $<HTMLAnchorElement>("#next").href = routeHash(step(view, 1));
   const unit = view.kind;
@@ -95,6 +97,23 @@ async function render(): Promise<void> {
 }
 
 window.addEventListener("hashchange", () => void render());
+
+/** Marks days that have lessons in the date pickers. */
+async function lessonDates(from: string, to: string): Promise<Set<string>> {
+  return new Set((await lessonsBetween(from, to)).map((l) => l.date));
+}
+
+// The period label opens a calendar to jump to any date, staying in the current view.
+$<HTMLButtonElement>("#period-label").addEventListener("click", (event) => {
+  openDatePicker({
+    anchor: event.currentTarget as HTMLElement,
+    value: anchorDate(view, today()),
+    marks: lessonDates,
+    onPick: (date) => {
+      location.hash = routeHash(viewContaining(view.kind, date));
+    },
+  });
+});
 
 /** Shows the week containing `date` and adds it to the browser history. */
 async function goToWeekOf(date: string): Promise<void> {
@@ -452,7 +471,7 @@ function openDialog(request: DialogRequest): void {
   deleteButton.hidden = request.mode !== "edit";
   field<HTMLInputElement>("title").value = values.title;
   field<HTMLTextAreaElement>("notes").value = values.notes;
-  field<HTMLInputElement>("date").value = values.date;
+  setDialogDate(values.date);
   field<HTMLSelectElement>("start").value = String(values.start);
   setRadio("duration", String(values.duration));
   setRadio("color", values.color);
@@ -460,6 +479,26 @@ function openDialog(request: DialogRequest): void {
   dialog.showModal();
   field<HTMLInputElement>("title").focus();
 }
+
+function setDialogDate(date: string): void {
+  field<HTMLInputElement>("date").value = date;
+  $<HTMLSpanElement>("#date-field-text").textContent = mediumDate(date);
+}
+
+$<HTMLButtonElement>("#date-field").addEventListener("click", (event) => {
+  openDatePicker({
+    anchor: event.currentTarget as HTMLElement,
+    value: field<HTMLInputElement>("date").value,
+    isDisabled: (date) => !isSchoolDay(date),
+    marks: lessonDates,
+    onPick: (date) => {
+      setDialogDate(date);
+      formError.textContent = "";
+    },
+  });
+});
+
+dialog.addEventListener("close", closeDatePicker);
 
 /** Rotates through the pastel colours so new lessons don't all look the same. */
 function nextColor(): Color {
@@ -476,8 +515,8 @@ form.addEventListener("submit", async (event) => {
   const color = String(data.get("color"));
 
   if (!title) return showFormError("Give the lesson a title.", "title");
-  if (!isISODate(date)) return showFormError("Pick a date.", "date");
-  if (!isSchoolDay(date)) return showFormError("Lessons go on school days, Monday to Friday.", "date");
+  if (!isISODate(date)) return showFormError("Pick a date.", "date-field");
+  if (!isSchoolDay(date)) return showFormError("Lessons go on school days, Monday to Friday.", "date-field");
   if (!isDuration(duration) || !isColor(color)) return showFormError("Pick a length and a colour.");
   // The chosen date may be outside the visible week, so check against what's stored for that day.
   const sameDay = weekDates.includes(date) ? lessons : await lessonsOn(date);
@@ -500,7 +539,7 @@ form.addEventListener("submit", async (event) => {
 
 function showFormError(message: string, focusField?: string): void {
   formError.textContent = message;
-  if (focusField) field<HTMLElement>(focusField).focus();
+  if (focusField) (field<HTMLElement>(focusField) ?? document.getElementById(focusField))?.focus();
 }
 
 $<HTMLButtonElement>("#cancel-dialog").addEventListener("click", () => dialog.close());

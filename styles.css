@@ -123,7 +123,22 @@ main { padding: 1rem 1.25rem 3rem; }
 .view-switch a[aria-current="page"] { background: var(--white); box-shadow: 0 1px 4px rgb(90 35 80 / 0.15); }
 
 .period { display: flex; align-items: center; gap: 0.25rem; }
-.period-label { margin: 0; min-width: 13.5rem; text-align: center; font-size: 1.1rem; font-weight: 800; }
+.period-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 13.5rem;
+  padding: 0.4rem 0.8rem;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.period-label:hover, .period-label[aria-expanded="true"] { background: var(--blush-100); border-color: var(--blush-200); }
+.caret { font-size: 0.75rem; color: var(--plum-soft); }
 .nav-arrow {
   display: grid;
   place-items: center;
@@ -341,6 +356,95 @@ main { padding: 1rem 1.25rem 3rem; }
 .mini-day.busy { background: var(--blush-200); font-weight: 800; }
 .mini-day.very-busy { background: var(--blush-300); }
 .mini-day.today { box-shadow: inset 0 0 0 2px var(--blush-700); }
+
+/* ---------- Date picker ---------- */
+
+.date-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1.5px solid var(--blush-200);
+  border-radius: 10px;
+  background: var(--blush-50);
+  text-align: left;
+  cursor: pointer;
+}
+.date-field:hover, .date-field[aria-expanded="true"] { border-color: var(--blush-500); box-shadow: 0 0 0 3px var(--blush-100); }
+.date-field #date-field-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.calendar-icon { font-size: 0.95rem; }
+
+.datepicker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 18.5rem;
+  padding: 0.85rem;
+  border: 1px solid var(--blush-200);
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--plum);
+  box-shadow: 0 14px 36px rgb(90 35 80 / 0.22);
+}
+.dp-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.dp-title { font-weight: 800; }
+.dp-nav {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dp-nav:hover { background: var(--blush-100); }
+.dp-grid { display: grid; gap: 2px; }
+.dp-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-weekday { padding-bottom: 0.25rem; text-align: center; font-size: 0.7rem; font-weight: 800; color: var(--plum-soft); }
+.dp-row > [role="gridcell"] { display: grid; }
+.dp-day {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dp-day:hover { background: var(--blush-100); }
+.dp-day.other-month { color: var(--plum-soft); opacity: 0.5; }
+.dp-day.weekend { color: var(--plum-soft); }
+.dp-day.today { box-shadow: inset 0 0 0 2px var(--blush-300); font-weight: 800; }
+.dp-day.selected { background: var(--blush-700); color: var(--white); font-weight: 800; opacity: 1; }
+.dp-day.disabled { cursor: not-allowed; opacity: 0.35; text-decoration: line-through; text-decoration-color: rgb(90 35 80 / 0.35); }
+.dp-day.disabled:hover { background: none; }
+.dp-day.marked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 4px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--blush-500);
+}
+.dp-day.selected.marked::after { background: var(--white); }
+.dp-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.dp-hint { font-size: 0.72rem; color: var(--plum-soft); }
+.dp-today {
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid var(--blush-200);
+  border-radius: 999px;
+  background: var(--white);
+  font-weight: 700;
+  cursor: pointer;
+}
+.dp-today:hover { background: var(--blush-100); }
 
 /* ---------- Dialog ---------- */
 

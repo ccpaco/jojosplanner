@@ -65,11 +65,14 @@ const monthDay = fmt({ month: "short", day: "numeric" });
 const monthYear = fmt({ month: "long", year: "numeric" });
 const fullDate = fmt({ weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const shortWeekday = fmt({ weekday: "short" });
+const mediumFmt = fmt({ weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** "Dec 21" */
 export const shortDate = (date: string): string => monthDay.format(toUtc(date));
 /** "Thursday, December 24, 2026" */
 export const longDate = (date: string): string => fullDate.format(toUtc(date));
+/** "Thu, Dec 24, 2026" */
+export const mediumDate = (date: string): string => mediumFmt.format(toUtc(date));
 /** "Thu" */
 export const weekdayShort = (date: string): string => shortWeekday.format(toUtc(date));
 /** "December 2026" */
@@ -85,4 +88,37 @@ export function weekLabel(monday: string): string {
   if (y1 !== y2) return `${shortDate(monday)}, ${y1} – ${shortDate(friday)}, ${y2}`;
   if (m1 !== m2) return `${shortDate(monday)} – ${shortDate(friday)}, ${y2}`;
   return `${shortDate(monday)} – ${Number(d2)}, ${y2}`;
+}
+
+/**
+ * Where a keypress moves the focused day in a calendar grid, or null for keys it doesn't handle:
+ * arrows (a day / a week), Home/End (start/end of the Mon–Sun week), PageUp/PageDown (a month, or a
+ * year with Shift), keeping the day of the month where it can (Jan 31 → Feb 28).
+ */
+export function dateForKey(date: string, key: string, shift = false): string | null {
+  const [y, m, d] = date.split("-").map(Number);
+  const sameDayIn = (months: number): string => {
+    const target = addMonths(y, m, months);
+    return `${target.year}-${pad(target.month)}-${pad(Math.min(d, daysInMonth(target.year, target.month)))}`;
+  };
+  switch (key) {
+    case "ArrowLeft":
+      return addDays(date, -1);
+    case "ArrowRight":
+      return addDays(date, 1);
+    case "ArrowUp":
+      return addDays(date, -7);
+    case "ArrowDown":
+      return addDays(date, 7);
+    case "Home":
+      return startOfWeek(date);
+    case "End":
+      return addDays(startOfWeek(date), 6);
+    case "PageUp":
+      return sameDayIn(shift ? -12 : -1);
+    case "PageDown":
+      return sameDayIn(shift ? 12 : 1);
+    default:
+      return null;
+  }
 }

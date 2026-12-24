@@ -43,6 +43,7 @@ Josie needs the planner to follow the real calendar, not one reusable week.
 - **Dexie over IndexedDB, same as Wishlist**: `vendor/dexie.mjs` copied on `postinstall`, loaded through an import map; table `lessons: id, date` so a week/month/year is one indexed range query.
 - **Date maths in `src/dates.ts`** uses UTC arithmetic on date strings so daylight-saving changes never shift a day; unit-tested, including weeks that cross months and years.
 - **One-time migration**: lessons saved by the first build in `localStorage` are moved into IndexedDB on the current week, then the old key is removed.
+- **Custom date picker** (`src/datepicker.ts`) instead of the native `<input type="date">`, which looks different on every browser and can't grey out weekends or mark lesson days. One shared popover using the Popover API; it is moved inside the open `<dialog>` because a modal dialog makes everything outside it inert, and it cancels Escape itself so Escape never closes the lesson dialog too. Used for the lesson date and for jumping to any date from the header label.
 - **Alternative rejected**: a Sun–Sat week. Schools run Mon–Fri, and ISO weeks start on Monday.
 
 ## Open Questions / Deferred

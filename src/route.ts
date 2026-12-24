@@ -1,5 +1,5 @@
 // Which period is on screen, kept in the URL hash so reload and Back keep Josie's place. Pure: unit-tested.
-import { addDays, addMonths, defaultWeek, firstOfMonth, isISODate, isSchoolDay, monthLabel, startOfWeek, weekLabel } from "./dates.js";
+import { addDays, addMonths, defaultWeek, firstOfMonth, isISODate, isSchoolDay, monthLabel, schoolWeek, startOfWeek, weekLabel } from "./dates.js";
 
 export type ViewKind = "week" | "month" | "year";
 export type View =
@@ -86,4 +86,19 @@ export function switchTo(kind: ViewKind, view: View, today: string): View {
   if (view.kind === "week") return view;
   if (todayInView) return { kind: "week", monday: defaultWeek(today) };
   return { kind: "week", monday: firstWeekOfMonth(year, month || 1) };
+}
+
+/** The `kind` view that contains `date` (a weekend date opens the coming school week). */
+export function viewContaining(kind: ViewKind, date: string): View {
+  if (kind === "year") return { kind: "year", year: yearOf(date) };
+  if (kind === "month") return { kind: "month", year: yearOf(date), month: monthOf(date) };
+  return { kind: "week", monday: defaultWeek(date) };
+}
+
+/** A date inside the view, used as the picker's starting point. */
+export function anchorDate(view: View, today: string): string {
+  if (view.kind === "week") return schoolWeek(view.monday).includes(today) ? today : view.monday;
+  const prefix = view.kind === "month" ? `${view.year}-${pad(view.month)}` : String(view.year);
+  if (today.startsWith(prefix)) return today;
+  return view.kind === "month" ? firstOfMonth(view.year, view.month) : `${view.year}-01-01`;
 }

@@ -28,7 +28,9 @@
       </div>
       <div class="period">
         <a class="nav-arrow" id="prev" href="#" aria-label="Previous">‹</a>
-        <h2 class="period-label" id="period-label" aria-live="polite"></h2>
+        <button type="button" class="period-label" id="period-label" aria-haspopup="dialog" aria-expanded="false" title="Jump to a date">
+          <span id="period-text" aria-live="polite"></span><span class="caret" aria-hidden="true">▾</span>
+        </button>
         <a class="nav-arrow" id="next" href="#" aria-label="Next">›</a>
       </div>
       <a class="button" id="today" href="#/">Today</a>
@@ -63,10 +65,13 @@
       </label>
 
       <div class="field-row">
-        <label class="field">
-          <span>Date</span>
-          <input type="date" name="date" required>
-        </label>
+        <div class="field">
+          <span id="date-label">Date</span>
+          <input type="hidden" name="date">
+          <button type="button" class="date-field" id="date-field" aria-labelledby="date-label date-field" aria-haspopup="dialog" aria-expanded="false">
+            <span id="date-field-text"></span><span class="calendar-icon" aria-hidden="true">📅</span>
+          </button>
+        </div>
         <label class="field">
           <span>Starts at</span>
           <select name="start"></select>

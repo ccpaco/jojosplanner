@@ -47,3 +47,15 @@ test("switchTo keeps the same stretch of time when changing views", () => {
   assert.deepEqual(switchTo("month", { kind: "year", year: 2026 }, TODAY), { kind: "month", year: 2026, month: 12 });
   assert.deepEqual(switchTo("month", { kind: "year", year: 2028 }, TODAY), { kind: "month", year: 2028, month: 1 });
 });
+
+test("viewContaining and anchorDate", async () => {
+  const { viewContaining, anchorDate } = await import("../js/route.js");
+  assert.deepEqual(viewContaining("week", "2027-03-10"), { kind: "week", monday: "2027-03-08" });
+  assert.deepEqual(viewContaining("week", "2027-03-13"), { kind: "week", monday: "2027-03-15" }, "Saturday opens the coming week");
+  assert.deepEqual(viewContaining("month", "2027-03-10"), { kind: "month", year: 2027, month: 3 });
+  assert.deepEqual(viewContaining("year", "2027-03-10"), { kind: "year", year: 2027 });
+  assert.equal(anchorDate({ kind: "week", monday: "2026-12-21" }, TODAY), TODAY);
+  assert.equal(anchorDate({ kind: "week", monday: "2027-03-08" }, TODAY), "2027-03-08");
+  assert.equal(anchorDate({ kind: "month", year: 2027, month: 5 }, TODAY), "2027-05-01");
+  assert.equal(anchorDate({ kind: "year", year: 2026 }, TODAY), TODAY);
+});

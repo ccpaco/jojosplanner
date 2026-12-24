@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addDays, addMonths, daysInMonth, defaultWeek, isISODate, isSchoolDay, longDate, monthGrid, monthLabel, schoolWeek, startOfWeek, weekLabel, weekday,
+  addDays, addMonths, daysInMonth, defaultWeek, isISODate, isSchoolDay, longDate, mediumDate, monthGrid, monthLabel, schoolWeek, startOfWeek, weekLabel, weekday,
 } from "../js/dates.js";
 
 test("isISODate accepts only real calendar dates", () => {
@@ -57,4 +57,16 @@ test("labels", () => {
   assert.equal(weekLabel("2025-12-29"), "Dec 29, 2025 – Jan 2, 2026");
   assert.equal(monthLabel(2026, 12), "December 2026");
   assert.equal(longDate("2026-12-24"), "Thursday, December 24, 2026");
+  assert.equal(mediumDate("2026-12-24"), "Thu, Dec 24, 2026");
+});
+
+test("dateForKey moves a calendar focus by day, week, month and year", async () => {
+  const { dateForKey } = await import("../js/dates.js");
+  assert.equal(dateForKey("2026-12-31", "ArrowRight"), "2027-01-01");
+  assert.equal(dateForKey("2026-12-01", "ArrowUp"), "2026-11-24");
+  assert.equal(dateForKey("2026-12-24", "Home"), "2026-12-21");
+  assert.equal(dateForKey("2026-12-24", "End"), "2026-12-27");
+  assert.equal(dateForKey("2027-01-31", "PageDown"), "2027-02-28", "clamps to the shorter month");
+  assert.equal(dateForKey("2028-02-29", "PageUp", true), "2027-02-28", "Shift+PageUp moves a year");
+  assert.equal(dateForKey("2026-12-24", "Enter"), null);
 });
